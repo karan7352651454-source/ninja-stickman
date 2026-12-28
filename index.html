@@ -3,35 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Neon Samurai Level Devil</title>
+<title>Neon Samurai Side Scroll</title>
 <style>
   * { box-sizing: border-box; user-select:none; -webkit-user-select:none; }
   body { margin:0; background:#06070b; overflow:hidden; touch-action:none; }
   canvas { display:block; width:100vw; height:100vh; }
-
   .ctrl { position:fixed; bottom:12px; left:0; right:0; display:flex; justify-content:space-between; padding:0 15px; z-index:10; }
   .move-group { display:flex; gap:10px; }
-  .btn {
-    width:48px; height:48px; border-radius:50%;
-    background:rgba(255,255,255,0.12); color:#fff; font-size:18px;
-    border:1.5px solid rgba(255,255,255,0.6);
-    display:flex; align-items:center; justify-content:center;
-  }
-  .btn:active { transform:scale(0.92); background:rgba(255,255,255,0.25); }
-  #jumpBtn { width:52px; height:52px; background:rgba(255,50,50,0.4); border-color:#ff1744; font-size:20px; }
+  .btn { width:48px; height:48px; border-radius:50%; background:rgba(255,255,255,0.12); color:#fff; font-size:18px; border:1.5px solid #fff; display:flex; align-items:center; justify-content:center; }
+  #jumpBtn { width:52px; height:52px; background:rgba(255,50,50,0.4); border-color:#ff1744; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-
 <div class="ctrl">
-  <div class="move-group">
-    <div class="btn" id="leftBtn">◀</div>
-    <div class="btn" id="rightBtn">▶</div>
-  </div>
+  <div class="move-group"><div class="btn" id="leftBtn">◀</div><div class="btn" id="rightBtn">▶</div></div>
   <div class="btn" id="jumpBtn">⬆️</div>
 </div>
-
 <script>
 const c = document.getElementById('c');
 const ctx = c.getContext('2d');
@@ -51,83 +39,91 @@ bind('rightBtn', ()=>keys.right=true, ()=>keys.right=false);
 document.getElementById('jumpBtn').addEventListener('touchstart', e=>{e.preventDefault(); playerJump();});
 
 const GROUND = c.height - 65;
+const WORLD_WIDTH = c.width * 3; // 3x bada map
+let cameraX = 0;
 
 // --- Samurai Image Loader ---
 const samuraiImg = new Image();
 samuraiImg.src = 'samurai.png';
 let imgLoaded = false;
 samuraiImg.onload = function() {
-  // White background remove karne ke liye offscreen canvas
   const off = document.createElement('canvas');
-  off.width = samuraiImg.width;
-  off.height = samuraiImg.height;
+  off.width = samuraiImg.width; off.height = samuraiImg.height;
   const octx = off.getContext('2d');
   octx.drawImage(samuraiImg, 0, 0);
   const imgData = octx.getImageData(0, 0, off.width, off.height);
   const d = imgData.data;
   for (let i = 0; i < d.length; i += 4) {
-    // White / near-white pixels transparent
-    if (d[i] > 240 && d[i+1] > 240 && d[i+2] > 240) {
-      d[i+3] = 0;
-    }
+    if (d[i] > 240 && d[i+1] > 240 && d[i+2] > 240) d[i+3] = 0;
   }
   octx.putImageData(imgData, 0, 0);
   samuraiImg.cleanCanvas = off;
   imgLoaded = true;
 };
 
-// --- Blood Moon Anime Background ---
+// --- Background (Camera ke saath move hoga) ---
 function drawBg() {
+  // Sky (fixed)
   const grad = ctx.createLinearGradient(0,0,0,c.height);
-  grad.addColorStop(0,'#0a0407');
-  grad.addColorStop(0.5,'#24080c');
-  grad.addColorStop(1,'#080507');
+  grad.addColorStop(0,'#0a0407'); grad.addColorStop(0.5,'#24080c'); grad.addColorStop(1,'#080507');
   ctx.fillStyle = grad; ctx.fillRect(0,0,c.width,c.height);
 
+  // Red clouds (camera ke saath move)
   ctx.fillStyle = 'rgba(180,20,30,0.18)';
-  ctx.beginPath(); ctx.ellipse(c.width*0.2, c.height*0.3, 180, 45, 0, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(c.width*0.7, c.height*0.25, 220, 55, 0, 0, Math.PI*2); ctx.fill();
+  for(let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse(c.width*0.2 + i*c.width*0.8 - cameraX*0.15, c.height*0.28, 180, 45, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
 
-  const mx = c.width*0.5, my = c.height*0.38, mr = Math.min(c.width,c.height)*0.26;
-  ctx.fillStyle = '#e6192e';
-  ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 70;
+  // Blood Moon (camera ke saath halka move)
+  const mx = c.width*0.6 - cameraX*0.1, my = c.height*0.35, mr = Math.min(c.width,c.height)*0.24;
+  ctx.fillStyle = '#e6192e'; ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 70;
   ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI*2); ctx.fill();
   ctx.shadowBlur = 0;
 
+  // Mountains (camera ke saath move - parallax)
   ctx.fillStyle = '#12070a';
   ctx.beginPath();
-  ctx.moveTo(0, c.height*0.75);
-  ctx.lineTo(c.width*0.18, c.height*0.45);
-  ctx.lineTo(c.width*0.35, c.height*0.75);
-  ctx.lineTo(c.width*0.6, c.height*0.5);
-  ctx.lineTo(c.width*0.82, c.height*0.75);
-  ctx.lineTo(c.width, c.height*0.55);
-  ctx.lineTo(c.width, c.height); ctx.lineTo(0, c.height);
+  ctx.moveTo(-cameraX*0.3, c.height*0.75);
+  ctx.lineTo(c.width*0.18 - cameraX*0.3, c.height*0.45);
+  ctx.lineTo(c.width*0.35 - cameraX*0.3, c.height*0.75);
+  ctx.lineTo(c.width*0.6 - cameraX*0.3, c.height*0.5);
+  ctx.lineTo(c.width*0.82 - cameraX*0.3, c.height*0.75);
+  ctx.lineTo(c.width + 200, c.height*0.55);
+  ctx.lineTo(c.width + 200, c.height); ctx.lineTo(-cameraX*0.3, c.height);
   ctx.closePath(); ctx.fill();
 
+  // Ground (camera ke saath move)
   ctx.fillStyle = '#050204'; ctx.fillRect(0, GROUND, c.width, 65);
   ctx.strokeStyle = '#4a1218'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(0,GROUND); ctx.lineTo(c.width,GROUND); ctx.stroke();
 
+  // Lava cracks (world pe fixed)
   ctx.strokeStyle = 'rgba(255,23,68,0.4)'; ctx.lineWidth = 2;
-  for(let i=0; i<c.width; i+=120) {
-    ctx.beginPath(); ctx.moveTo(i, GROUND+10); ctx.lineTo(i+50, GROUND+30); ctx.stroke();
+  for(let i=0; i<WORLD_WIDTH; i+=120) {
+    const sx = i - cameraX;
+    if(sx > -100 && sx < c.width+100) {
+      ctx.beginPath(); ctx.moveTo(sx, GROUND+10); ctx.lineTo(sx+50, GROUND+30); ctx.stroke();
+    }
   }
 }
 
-// --- Red Spikes ---
+// --- Red Spikes (world pe fixed, 3x map me) ---
 const spikes = [
-  {x: c.width*0.4, y: GROUND, w: 80},
-  {x: c.width*0.8, y: GROUND, w: 100}
+  {x: 500, y: GROUND, w: 80},
+  {x: 900, y: GROUND, w: 100},
+  {x: 1400, y: GROUND, w: 120}
 ];
 function drawSpikes() {
   spikes.forEach(s=>{
+    const sx = s.x - cameraX;
     ctx.fillStyle = '#c2181d'; ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 1;
     for(let i=0; i<Math.floor(s.w/16); i++) {
       ctx.beginPath();
-      ctx.moveTo(s.x + i*16, s.y);
-      ctx.lineTo(s.x + i*16 + 8, s.y - 20);
-      ctx.lineTo(s.x + i*16 + 16, s.y);
+      ctx.moveTo(sx + i*16, s.y);
+      ctx.lineTo(sx + i*16 + 8, s.y - 20);
+      ctx.lineTo(sx + i*16 + 16, s.y);
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   });
@@ -135,69 +131,57 @@ function drawSpikes() {
 
 // --- Player ---
 let player = {x: 120, y: GROUND, vy: 0, onGround: true, facing: 1, hp: 100};
-
-function playerJump() {
-  if(player.onGround) { player.vy = -16; player.onGround = false; }
-}
+function playerJump() { if(player.onGround) { player.vy = -16; player.onGround = false; } }
 
 function drawPlayer() {
-  const x = player.x, y = player.y;
-  ctx.save();
-  ctx.translate(x, y);
-
+  const x = player.x - cameraX, y = player.y;
+  ctx.save(); ctx.translate(x, y);
   if(!player.onGround) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath(); ctx.ellipse(0, GROUND - y, 24, 6, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, GROUND-y, 24, 6, 0, 0, Math.PI*2); ctx.fill();
   }
-
   if(player.facing < 0) ctx.scale(-1, 1);
 
   if (imgLoaded) {
-    // Image ki height 140px aur width auto
     const h = 140;
     const w = (samuraiImg.cleanCanvas.width / samuraiImg.cleanCanvas.height) * h;
     ctx.drawImage(samuraiImg.cleanCanvas, -w/2, -h + 12, w, h);
   } else {
-    // Fallback agar photo load na ho
-    ctx.fillStyle = '#0a0a0f';
-    ctx.beginPath(); ctx.arc(0, -60, 15, 0, Math.PI*2); ctx.fill();
-    ctx.fillRect(-15, -50, 30, 50);
+    ctx.fillStyle = '#0a0a0f'; ctx.beginPath(); ctx.arc(0,-60,15,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(-15,-50,30,50);
   }
-
   ctx.restore();
 }
 
 function update() {
   if(keys.left) { player.x -= 4.2; player.facing = -1; }
   if(keys.right) { player.x += 4.2; player.facing = 1; }
-  player.x = Math.max(40, Math.min(c.width-40, player.x));
+  player.x = Math.max(40, Math.min(WORLD_WIDTH-40, player.x));
+
+  // Camera follow (player ko screen ke 35% pe rakho)
+  cameraX = player.x - c.width*0.35;
+  cameraX = Math.max(0, Math.min(WORLD_WIDTH - c.width, cameraX));
 
   if(!player.onGround) {
-    player.vy += 0.9;
-    player.y -= player.vy;
-    if(player.y >= GROUND) {
-      player.y = GROUND; player.vy = 0; player.onGround = true;
-    }
+    player.vy += 0.9; player.y -= player.vy;
+    if(player.y >= GROUND) { player.y=GROUND; player.vy=0; player.onGround=true; }
   }
 
   spikes.forEach(s=>{
-    if(player.x > s.x && player.x < s.x + s.w && player.y >= s.y - 5) {
-      player.hp = Math.max(0, player.hp - 1);
+    if(player.x > s.x && player.x < s.x+s.w && player.y >= s.y-5) {
+      player.hp = Math.max(0, player.hp-1);
       player.x = 120; player.y = GROUND; player.vy = 0; player.onGround = true;
     }
   });
 }
 
 function drawHP() {
-  ctx.fillStyle = '#000'; ctx.fillRect(20, 20, 140, 14);
-  ctx.fillStyle = '#00e5ff'; ctx.fillRect(22, 22, player.hp * 1.36, 10);
+  ctx.fillStyle='#000'; ctx.fillRect(20,20,140,14);
+  ctx.fillStyle='#00e5ff'; ctx.fillRect(22,22,player.hp*1.36,10);
 }
 
 function render() {
-  drawBg();
-  drawSpikes();
-  drawPlayer();
-  drawHP();
+  drawBg(); drawSpikes(); drawPlayer(); drawHP();
   requestAnimationFrame(()=>{ update(); render(); });
 }
 render();
