@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Ninja Stickman</title>
+<style>
+  body { margin:0; background:#0a0a0f; overflow:hidden; touch-action:none; }
+  canvas { display:block; margin:0 auto; }
+</style>
+</head>
+<body>
+<canvas id="c" width="400" height="240"></canvas>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+
+// Resize full screen mobile
+function resize() {
+  c.width = window.innerWidth;
+  c.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Ninja draw function (Samurai hat + Blue fire sword)
+function drawNinja(x, y, isPlayer) {
+  const color = isPlayer ? '#000000' : '#d32f2f';
+  const outline = isPlayer ? '#444' : '#ff8a80';
+
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 4;
+
+  // --- 1. Samurai Conical Hat (Kasa) ---
+  ctx.fillStyle = '#15151c';
+  ctx.beginPath();
+  ctx.moveTo(x - 28, y - 72);
+  ctx.lineTo(x + 28, y - 72);
+  ctx.lineTo(x, y - 95);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#2a2a35';
+  ctx.stroke();
+
+  // --- 2. Head + Glowing Eyes ---
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y - 55, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // White glowing eyes
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#00e5ff';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(x - 5, y - 57, 2.5, 0, Math.PI * 2);
+  ctx.arc(x + 5, y - 57, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // --- 3. Body ---
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 41);
+  ctx.lineTo(x, y - 5);
+  ctx.stroke();
+
+  // --- 4. Legs ---
+  ctx.beginPath();
+  ctx.moveTo(x, y - 5);
+  ctx.lineTo(x - 14, y + 30);
+  ctx.moveTo(x, y - 5);
+  ctx.lineTo(x + 14, y + 30);
+  ctx.stroke();
+
+  // --- 5. Arms ---
+  ctx.beginPath();
+  ctx.moveTo(x, y - 32);
+  ctx.lineTo(x - 18, y - 15);
+  ctx.moveTo(x, y - 32);
+  ctx.lineTo(x + 18, y - 15);
+  ctx.stroke();
+
+  // --- 6. Blue Fire Glowing Sword ---
+  const sx1 = x + 18, sy1 = y - 15;
+  const sx2 = x + 42, sy2 = y - 50;
+
+  // Outer blue fire glow
+  ctx.shadowColor = '#0088ff';
+  ctx.shadowBlur = 20;
+  ctx.strokeStyle = 'rgba(0, 160, 255, 0.6)';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(sx1, sy1);
+  ctx.lineTo(sx2, sy2);
+  ctx.stroke();
+
+  // Inner bright core
+  ctx.shadowColor = '#00e5ff';
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = '#80f0ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(sx1, sy1);
+  ctx.lineTo(sx2, sy2);
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+}
+
+// Moonlit dark background
+function drawBg() {
+  // Sky gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+  grad.addColorStop(0, '#0b0d17');
+  grad.addColorStop(0.7, '#151929');
+  grad.addColorStop(1, '#0a0c12');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Glowing Moon
+  ctx.fillStyle = '#dfe8ff';
+  ctx.shadowColor = '#8ab4ff';
+  ctx.shadowBlur = 40;
+  ctx.beginPath();
+  ctx.arc(c.width * 0.8, c.height * 0.22, 35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Fog silhouette layer
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  ctx.fillRect(0, c.height * 0.65, c.width, c.height * 0.35);
+
+  // Ground line
+  const groundY = c.height - 50;
+  ctx.fillStyle = '#06070a';
+  ctx.fillRect(0, groundY, c.width, 50);
+  ctx.strokeStyle = '#1f2433';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(c.width, groundY);
+  ctx.stroke();
+}
+
+function render() {
+  drawBg();
+  const groundY = c.height - 50;
+
+  // Black Ninja (Player - Left)
+  drawNinja(c.width * 0.3, groundY, true);
+
+  // Red Ninja (Enemy - Right)
+  drawNinja(c.width * 0.7, groundY, false);
+
+  requestAnimationFrame(render);
+}
+render();
+</script>
+</body>
+</html>
